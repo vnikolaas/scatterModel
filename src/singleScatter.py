@@ -189,4 +189,93 @@ def rotation_angles(u0, u1):
     
     return (phi, psi, theta)
 
+def scattered_intensity_at_tau(theta_0, theta_obs, tau, tau_max):
+    """
+    Compute scattered intensity at optical depth tau without phase function.
+    
+    Parameters
+    ----------
+    theta_0 : float
+        Solar zenith angle in degrees
+    theta_obs : float
+        Observer zenith angle in degrees
+    tau : float
+        Optical depth of observer position (0 = ground)
+    tau_max : float
+        Total optical depth of atmosphere
+    
+    Returns
+    -------
+    float
+        Scattered intensity factor
+    
+    Reference: Adams (2025), Section 3.1
+    """
+    mu_obs = abs(math.cos(math.radians(theta_obs)))
+    mu_0 = abs(math.cos(math.radians(theta_0)))
+    
+    if theta_obs < 90.0:
+        if abs(mu_0 - mu_obs) < 1e-10:
+            return (tau_max / mu_0) * math.exp(-tau_max / mu_0)
+        factor0 = math.exp(-(tau_max - tau) / mu_0)
+        factor1 = mu_0 / (mu_0 - mu_obs)
+        bracket = tau_max * (1.0 / mu_obs - 1.0 / mu_0)
+        factor2 = 1.0 - math.exp(-bracket)
+        return factor0 * factor1 * factor2
 
+    # Downward looking or horizontal observer (theta_obs >= 90)
+    if abs(mu_0 - mu_obs) > 1e-10:
+        factor0 = math.exp(-(tau_max - tau) / mu_0)
+        factor1 = mu_0 * math.exp(-tau / mu_0) / (mu_0 - mu_obs)
+        arg_inter = (tau_max - tau) * (1.0 / mu_obs - 1.0 / mu_0)
+        factor2 = 1.0 - math.exp(-arg_inter)
+        return factor0 * factor1 * factor2
+
+    # Degenerate case
+    return ((tau_max - tau) * 
+            math.exp(-(tau_max - tau) / mu_obs) / mu_obs)
+def intensity_at_tau(theta_0, theta_obs, phi_obs, tau, tau_max):
+    """
+    Compute full Stokes vector of scattered skylight at ground level.
+    
+    Parameters
+    ----------
+    theta_0 : float
+        Solar zenith angle in degrees
+    theta_obs : float
+        Observer zenith angle in degrees
+    phi_obs : float
+        Observer azimuth angle in degrees
+    tau : float
+        Optical depth of observer position (0 = ground)
+    tau_max : float
+        Total optical depth of atmosphere
+    
+    Returns
+    -------
+    numpy array [I, Q, U, V]
+        Full Stokes vector of scattered light
+    
+    Reference: Adams (2025), Section 3.2
+    """
+    u_0 = photon_unit_vector(theta_0, 0.0)
+    u_1 = photon_unit_vector(theta_obs, phi_obs)
+    
+    if phi_obs == 0.0 and theta_0 == theta_obs:
+        phi, psi, theta = 0.0, 0.0, 0.0
+    else:
+        phi, psi, theta = rotation_angles(u_0, u_1)
+    
+    # Scalar intensity
+    intensity = scattered_intensity_at_tau(
+        theta_0, theta_obs, tau, tau_max) * rayleigh(theta)
+    
+    # Full Stokes vector via Mueller matrix pipeline
+    stokes_init = np.array([1.0, 0.0, 0.0, 0.0])
+    M = rayleigh_matrix(theta)
+    R_phi = rotation_matrix(phi)
+    R_psi = rotation_matrix(-psi)
+    
+    scattered_stokes = R_psi @ M @ R_phi @ stokes_init
+    
+    return intensity * scattered_stokes
