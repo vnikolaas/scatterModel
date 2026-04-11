@@ -1,0 +1,9 @@
+services:
+  skylight:
+    build: .
+    ports:
+      - "8888:8888"
+    volumes:
+      - ./notebooks:/workspace/notebooks
+      - ./src:/workspace/src
+    working_dir: /workspace
