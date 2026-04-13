@@ -14,7 +14,9 @@ RUN pip install --no-cache-dir \
     jupyterlab \
     notebook \
     miepython==3.2.0 \
-    PyMieScatt==1.8.1.1
+    PyMieScatt==1.8.1.1 \
+    pandas \
+    requests
 
 EXPOSE 8888
 
